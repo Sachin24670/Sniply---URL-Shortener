@@ -5,7 +5,7 @@ const shortURLSchema = new mongoose.Schema({
     type: String,
     required: true,
   },
-  short: {
+  short_url: {
     type: String,
     required: true,
     index: true,
