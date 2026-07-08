@@ -5,6 +5,7 @@ import dotenv from "dotenv";
 import shortURL from "./src/routes/short_url.route.js";
 import { redirectFromShortUrl } from "./src/controller/short_url.controller.js";
 import errorHandler from "./src/utils/errorHandler.js";
+import Auth from "./src/routes/auth.route.js"
 
 const app = express();
 
@@ -14,6 +15,7 @@ app.use(express.json());
 app.use(express.urlencoded({ extended: true }));
 
 app.use("/api/create", shortURL);
+app.use("/auth", Auth)
 
 app.get("/:id", redirectFromShortUrl);
 
