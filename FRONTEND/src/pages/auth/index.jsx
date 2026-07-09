@@ -53,7 +53,6 @@ const Auth = () => {
   const handleLogin = async () => {
     if (validateLogin()) {
       try {
-        console.log("LOGIN PAYLOAD:", { email, password });
         const response = await apiClient.post(
           LOGIN_ROUTE,
           { email, password },
@@ -65,9 +64,9 @@ const Auth = () => {
         if (response.data.user._id) {
           setUserInfo(response.data.user);
           if (response.data.user.profileSetup) {
-            navigate("/chat");
+            navigate("/homepage");
           } else {
-            navigate("/profile");
+            navigate("/homepage");
           }
         }
         console.log("Login response:", response.data);
@@ -93,7 +92,7 @@ const Auth = () => {
         if (response.status === 201) {
           setUserInfo(response.data.user);
 
-          navigate("/profile");
+          navigate("/homepage");
         }
       } catch (error) {
         console.error(error);

@@ -1,6 +1,7 @@
 import axios, { Axios } from "axios";
-import { HOST } from "./constants"; 
+import { HOST } from "./constants";
 
 export const apiClient = axios.create({
-  baseURL: HOST
-})
+  baseURL: HOST,
+  withCredentials: true,
+});
