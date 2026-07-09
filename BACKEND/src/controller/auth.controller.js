@@ -27,16 +27,19 @@ export const signUp = async (req, res) => {
       await newUser.save();
       genearteToken(newUser._id, res);
 
-      return res.status(200).json({
-        sucess: true,
-        email: newUser.email,
+      return res.status(201).json({
+        message: "Signup Successful",
+        user: {
+          ...newUser._doc,
+          password: null,
+        }
       });
     } else {
       return res.status(400).json({ message: "Something went Wrong" });
     }
   } catch (Error) {
-    res.status(400).json({ message: "Internal Server Error" });
     console.log(Error.message);
+    return res.status(500).json({ message: "Internal Server Error" });
   }
 };
 
@@ -79,5 +82,17 @@ export const logout = async (req, res) => {
   } catch (error) {
     console.log("Internal Server Error", error.message);
     return res.status(400).json("Internal Server Error");
+  }
+};
+
+export const checkAuth = (req, res) => {
+  try {
+    res.status(200).json({
+      message: "Authenticated",
+      user: req.user
+    });
+  } catch (error) {
+    console.log("Error in checkAuth controller", error.message);
+    res.status(500).json({ message: "Internal Server Error" });
   }
 };

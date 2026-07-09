@@ -7,12 +7,14 @@ import { redirectFromShortUrl } from "./src/controller/short_url.controller.js";
 import errorHandler from "./src/utils/errorHandler.js";
 import Auth from "./src/routes/auth.route.js"
 import cors from "cors"
+import cookieParser from "cookie-parser";
 
 const app = express();
 
 dotenv.config();
 
 app.use(express.json());
+app.use(cookieParser());
 app.use(express.urlencoded({ extended: true }));
 app.use(
   cors({
