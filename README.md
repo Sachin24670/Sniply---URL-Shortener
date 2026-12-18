@@ -59,15 +59,15 @@ It provides users with a seamless experience to manage their links, offering an 
 
 ### URL Management
 
-- Create tracking-enabled short URLs
-- Seamless Redirects to original long URLs
-- Click Analytics (tracking total clicks per link)
+- Create tracking-enabled short URLs (with `http`/`https` validation)
+- Seamless Redirects to original long URLs with Redis read-through caching and graceful MongoDB fallback
+- Click Analytics (tracking total clicks per link in MongoDB and Redis)
 
 ### Dashboard
 
-- View all shortened URLs tied to the authenticated user
+- View all shortened URLs tied to the authenticated user with pagination
 - 1-Click "Copy to Clipboard" functionality
-- *(UI Only)* Edit and Delete actions (API implementation planned)
+- Edit destination URL and Delete short links with automatic Redis cache invalidation/refresh
 
 ### Developer Experience
 
@@ -86,6 +86,7 @@ graph TD
     Browser[Web Browser] --> |HTTP Requests| React[React Frontend Vite]
     React --> |REST API / JSON| Express[Express Backend Node.js]
     Express --> |Mongoose ORM| MongoDB[(MongoDB Atlas/Local)]
+    Express --> |ioredis Cache| Redis[(Redis Cache)]
     
     subgraph Frontend [Frontend Client]
         React
@@ -112,11 +113,9 @@ graph TD
 |---|---|
 | **Frontend** | React 19, Vite, Tailwind CSS, Zustand, React Router DOM, Sonner, Lucide React |
 | **Backend** | Node.js, Express.js, cookie-parser, cors |
-| **Database** | MongoDB, Mongoose |
+| **Database & Cache** | MongoDB, Mongoose, Redis (`ioredis`) |
 | **Authentication** | JSON Web Tokens (JWT), bcrypt |
-| **Tooling** | ESLint, nodemon |
-
-*(Note: Redis and Caching are not currently implemented in this architecture.)*
+| **Tooling** | ESLint, nodemon, Node.js Test Runner |
 
 ---
 
@@ -272,9 +271,11 @@ npm run dev
 
 | Method | Route | Description | Auth Required | Status Codes |
 |---|---|---|:---:|---|
-| POST | `/api/create` | Create a new short URL | Yes | 200 OK, 500 Error |
+| POST | `/api/create` | Create a new short URL | Yes | 201 Created, 400 Bad Request, 500 Error |
 | GET | `/api/create/user`| Get all URLs for the logged-in user | Yes | 200 OK, 500 Error |
-| GET | `/:id` | Redirect to the original full URL | No | 302 Redirect, 400 Invalid |
+| PATCH | `/api/create/:id` | Update destination URL for an owned link | Yes | 200 OK, 400 Bad Request, 404 Not Found |
+| DELETE | `/api/create/:id` | Delete an owned short URL | Yes | 200 OK, 404 Not Found, 500 Error |
+| GET | `/:id` | Redirect to the original full URL | No | 302 Redirect, 404 Not Found |
 
 ---
 
@@ -337,7 +338,9 @@ Environment Variables needed: `MONGO_URL`, `APP_URL`, `ORIGIN_URL`, `JWT_SECRET`
 
 MongoDB Atlas is recommended for production. Simply provide the Atlas connection string in the `MONGO_URL` environment variable.
 
-*(Note: Redis is not currently implemented).*
+### Cache (Optional)
+
+Redis is used via `ioredis` for read-through short URL caching (`REDIS_URL` optional, defaults to `127.0.0.1:6379`). If Redis is unavailable, requests automatically fall back to MongoDB.
 
 ---
 
@@ -370,9 +373,12 @@ The following security measures are implemented:
 
 ## 🧪 Testing
 
-There is currently no automated testing setup (Unit/Integration/E2E) configured for this repository.
+Backend unit tests use the built-in Node.js test runner (`node --test`):
 
-Testing is performed manually through the browser and via API clients.
+```bash
+cd BACKEND
+npm test
+```
 
 ---
 
@@ -381,10 +387,11 @@ Testing is performed manually through the browser and via API clients.
 - [x] User Authentication (Signup / Login)
 - [x] Generate tracking-enabled short URLs
 - [x] Dashboard to view created links and click statistics
-- [ ] Implement Backend logic for Deleting and Editing URLs
+- [x] Implement Backend & Frontend logic for Deleting and Editing URLs
+- [x] Redis read-through caching with MongoDB fallback
+- [x] Automated backend unit tests (`node --test`)
 - [ ] Add Custom URL aliases (e.g., `snip.ly/my-custom-name`)
 - [ ] Implement advanced analytics (Browser, Location, Referrer)
-- [ ] Setup Jest/Supertest for automated testing
 
 ---
 
