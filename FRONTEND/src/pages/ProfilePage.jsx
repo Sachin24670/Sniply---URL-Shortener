@@ -1,17 +1,34 @@
-import React, { useEffect, useState } from 'react';
+import { useEffect, useState } from 'react';
 import axios from 'axios';
-import { Link2, LayoutGrid, Copy, CheckCircle2, BarChart2, Edit2, Trash2, ChevronLeft, ChevronRight } from 'lucide-react';
+import { Link2, LayoutGrid, Copy, CheckCircle2, BarChart2, Edit2, Trash2, ChevronLeft, ChevronRight, Check, X } from 'lucide-react';
 import { toast } from 'sonner';
+
+const SERVER_URL = (import.meta.env.VITE_SERVER_URL || 'http://localhost:5000').replace(/\/+$/, '');
+const ITEMS_PER_PAGE = 6;
+
+const isValidHttpUrl = (value) => {
+  try {
+    const parsed = new URL(value.trim());
+    return parsed.protocol === 'http:' || parsed.protocol === 'https:';
+  } catch {
+    return false;
+  }
+};
 
 export const ProfilePage = () => {
   const [urls, setUrls] = useState([]);
   const [isLoading, setIsLoading] = useState(true);
   const [copiedId, setCopiedId] = useState(null);
+  const [editingId, setEditingId] = useState(null);
+  const [editUrl, setEditUrl] = useState('');
+  const [isSaving, setIsSaving] = useState(false);
+  const [deletingId, setDeletingId] = useState(null);
+  const [currentPage, setCurrentPage] = useState(1);
 
   useEffect(() => {
     const fetchUrls = async () => {
       try {
-        const response = await axios.get(`${import.meta.env.VITE_SERVER_URL}/api/create/user`, { withCredentials: true });
+        const response = await axios.get(`${SERVER_URL}/api/create/user`, { withCredentials: true });
         setUrls(response.data);
       } catch (error) {
         console.error("Failed to fetch URLs", error);
@@ -23,12 +40,72 @@ export const ProfilePage = () => {
     fetchUrls();
   }, []);
 
+  const totalPages = Math.max(1, Math.ceil(urls.length / ITEMS_PER_PAGE));
+  const safePage = Math.min(currentPage, totalPages);
+  const paginatedUrls = urls.slice((safePage - 1) * ITEMS_PER_PAGE, safePage * ITEMS_PER_PAGE);
+
   const handleCopy = (shortUrl, id) => {
-    const fullUrl = `${import.meta.env.VITE_APP_URL || 'http://localhost:5173'}/${shortUrl}`;
+    const fullUrl = `${SERVER_URL}/${shortUrl}`;
     navigator.clipboard.writeText(fullUrl);
     setCopiedId(id);
     toast.success('Copied to clipboard!');
     setTimeout(() => setCopiedId(null), 2500);
+  };
+
+  const startEditing = (item) => {
+    setEditingId(item._id);
+    setEditUrl(item.full_url);
+  };
+
+  const cancelEditing = () => {
+    setEditingId(null);
+    setEditUrl('');
+  };
+
+  const handleSaveEdit = async (id) => {
+    if (!isValidHttpUrl(editUrl)) {
+      toast.error('Please enter a valid http or https URL');
+      return;
+    }
+
+    setIsSaving(true);
+    try {
+      const response = await axios.patch(
+        `${SERVER_URL}/api/create/${id}`,
+        { url: editUrl.trim() },
+        { withCredentials: true },
+      );
+      setUrls((prev) => prev.map((item) => (item._id === id ? response.data : item)));
+      toast.success('URL updated successfully');
+      cancelEditing();
+    } catch (error) {
+      toast.error(error.response?.data?.message || 'Failed to update URL');
+    } finally {
+      setIsSaving(false);
+    }
+  };
+
+  const handleDelete = async (id) => {
+    setDeletingId(id);
+    try {
+      await axios.delete(`${SERVER_URL}/api/create/${id}`, { withCredentials: true });
+      setUrls((prev) => {
+        const next = prev.filter((item) => item._id !== id);
+        const nextTotalPages = Math.max(1, Math.ceil(next.length / ITEMS_PER_PAGE));
+        if (currentPage > nextTotalPages) {
+          setCurrentPage(nextTotalPages);
+        }
+        return next;
+      });
+      if (editingId === id) {
+        cancelEditing();
+      }
+      toast.success('URL deleted');
+    } catch (error) {
+      toast.error(error.response?.data?.message || 'Failed to delete URL');
+    } finally {
+      setDeletingId(null);
+    }
   };
 
   return (
@@ -84,25 +161,44 @@ export const ProfilePage = () => {
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-slate-100/60">
-                    {urls.map((item) => (
+                    {paginatedUrls.map((item) => (
                       <tr key={item._id} className="group hover:bg-slate-50/50 transition-colors">
                         {/* Original URL */}
                         <td className="px-6 py-5 max-w-[300px]">
-                          <div className="flex items-center gap-3">
-                            <Link2 className="w-4 h-4 text-slate-400 flex-shrink-0" />
-                            <a href={item.full_url} target="_blank" rel="noreferrer" 
-                               className="text-slate-600 truncate font-medium text-[15px] hover:text-[#5b21b6] transition-colors" title={item.full_url}>
-                              {item.full_url}
-                            </a>
-                          </div>
+                          {editingId === item._id ? (
+                            <input
+                              type="url"
+                              value={editUrl}
+                              onChange={(e) => setEditUrl(e.target.value)}
+                              onKeyDown={(e) => {
+                                if (e.key === 'Enter') handleSaveEdit(item._id);
+                                if (e.key === 'Escape') cancelEditing();
+                              }}
+                              className="w-full px-3 py-1.5 text-sm rounded-lg border border-purple-300 focus:outline-none focus:ring-2 focus:ring-purple-200 text-slate-700"
+                              autoFocus
+                            />
+                          ) : (
+                            <div className="flex items-center gap-3">
+                              <Link2 className="w-4 h-4 text-slate-400 flex-shrink-0" />
+                              <a href={item.full_url} target="_blank" rel="noreferrer" 
+                                 className="text-slate-600 truncate font-medium text-[15px] hover:text-[#5b21b6] transition-colors" title={item.full_url}>
+                                {item.full_url}
+                              </a>
+                            </div>
+                          )}
                         </td>
                         
                         {/* Short Link */}
                         <td className="px-6 py-5">
-                          <span className="inline-flex items-center px-4 py-1.5 rounded-full text-white font-bold text-[14px] shadow-[0_4px_10px_rgba(139,92,246,0.3)]"
-                                style={{ background: 'linear-gradient(135deg, #7c3aed, #a855f7)' }}>
+                          <a
+                            href={`${SERVER_URL}/${item.short_url}`}
+                            target="_blank"
+                            rel="noreferrer"
+                            className="inline-flex items-center px-4 py-1.5 rounded-full text-white font-bold text-[14px] shadow-[0_4px_10px_rgba(139,92,246,0.3)] hover:opacity-90 transition-opacity"
+                            style={{ background: 'linear-gradient(135deg, #7c3aed, #a855f7)' }}
+                          >
                             {item.short_url}
-                          </span>
+                          </a>
                         </td>
                         
                         {/* Clicks */}
@@ -116,10 +212,34 @@ export const ProfilePage = () => {
                         {/* Actions */}
                         <td className="px-6 py-5">
                           <div className="flex items-center gap-4">
-                            <button className="flex items-center gap-1.5 text-slate-500 hover:text-slate-800 font-semibold text-sm transition-colors group-hover:text-slate-600">
-                              <Edit2 className="w-4 h-4" />
-                              <span className="hidden sm:inline">Edit</span>
-                            </button>
+                            {editingId === item._id ? (
+                              <>
+                                <button
+                                  onClick={() => handleSaveEdit(item._id)}
+                                  disabled={isSaving}
+                                  className="flex items-center gap-1 text-emerald-600 hover:text-emerald-700 font-semibold text-sm transition-colors disabled:opacity-50"
+                                >
+                                  <Check className="w-4 h-4" />
+                                  <span className="hidden sm:inline">Save</span>
+                                </button>
+                                <button
+                                  onClick={cancelEditing}
+                                  disabled={isSaving}
+                                  className="flex items-center gap-1 text-slate-500 hover:text-slate-700 font-semibold text-sm transition-colors"
+                                >
+                                  <X className="w-4 h-4" />
+                                  <span className="hidden sm:inline">Cancel</span>
+                                </button>
+                              </>
+                            ) : (
+                              <button
+                                onClick={() => startEditing(item)}
+                                className="flex items-center gap-1.5 text-slate-500 hover:text-slate-800 font-semibold text-sm transition-colors group-hover:text-slate-600"
+                              >
+                                <Edit2 className="w-4 h-4" />
+                                <span className="hidden sm:inline">Edit</span>
+                              </button>
+                            )}
                             
                             <button
                               onClick={() => handleCopy(item.short_url, item._id)}
@@ -136,7 +256,11 @@ export const ProfilePage = () => {
                               )}
                             </button>
 
-                            <button className="flex items-center gap-1.5 text-slate-500 hover:text-red-500 font-semibold text-sm transition-colors">
+                            <button
+                              onClick={() => handleDelete(item._id)}
+                              disabled={deletingId === item._id}
+                              className="flex items-center gap-1.5 text-slate-500 hover:text-red-500 font-semibold text-sm transition-colors disabled:opacity-50"
+                            >
                               <Trash2 className="w-4 h-4" />
                               <span className="hidden sm:inline">Delete</span>
                             </button>
@@ -148,21 +272,38 @@ export const ProfilePage = () => {
                 </table>
               </div>
               
-              {/* Pagination (Static UI) */}
-              <div className="flex items-center justify-center gap-2 mt-8 pt-6 border-t border-slate-100">
-                <button className="p-1.5 text-slate-400 hover:text-slate-700 transition-colors">
-                  <ChevronLeft className="w-5 h-5" />
-                </button>
-                <button className="w-8 h-8 rounded-lg flex items-center justify-center text-sm font-bold bg-[#efe9fe] text-[#6d28d9]">
-                  1
-                </button>
-                <button className="w-8 h-8 rounded-lg flex items-center justify-center text-sm font-bold text-slate-600 hover:bg-slate-50">
-                  2
-                </button>
-                <button className="p-1.5 text-slate-400 hover:text-slate-700 transition-colors">
-                  <ChevronRight className="w-5 h-5" />
-                </button>
-              </div>
+              {/* Pagination */}
+              {totalPages > 1 && (
+                <div className="flex items-center justify-center gap-2 mt-8 pt-6 border-t border-slate-100">
+                  <button
+                    onClick={() => setCurrentPage((p) => Math.max(1, p - 1))}
+                    disabled={safePage === 1}
+                    className="p-1.5 text-slate-400 hover:text-slate-700 transition-colors disabled:opacity-40 disabled:cursor-not-allowed"
+                  >
+                    <ChevronLeft className="w-5 h-5" />
+                  </button>
+                  {Array.from({ length: totalPages }, (_, idx) => idx + 1).map((page) => (
+                    <button
+                      key={page}
+                      onClick={() => setCurrentPage(page)}
+                      className={`w-8 h-8 rounded-lg flex items-center justify-center text-sm font-bold transition-colors ${
+                        safePage === page
+                          ? 'bg-[#efe9fe] text-[#6d28d9]'
+                          : 'text-slate-600 hover:bg-slate-50'
+                      }`}
+                    >
+                      {page}
+                    </button>
+                  ))}
+                  <button
+                    onClick={() => setCurrentPage((p) => Math.min(totalPages, p + 1))}
+                    disabled={safePage === totalPages}
+                    className="p-1.5 text-slate-400 hover:text-slate-700 transition-colors disabled:opacity-40 disabled:cursor-not-allowed"
+                  >
+                    <ChevronRight className="w-5 h-5" />
+                  </button>
+                </div>
+              )}
             </>
           )}
         </div>
