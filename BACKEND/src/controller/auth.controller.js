@@ -72,16 +72,18 @@ export const login = async (req, res) => {
 
 export const logout = async (req, res) => {
   try {
+    const isProduction = process.env.NODE_ENV === "production";
     res.cookie("token", "", {
       maxAge: 0,
-      secure: true,
+      secure: isProduction,
+      sameSite: isProduction ? "none" : "lax",
       httpOnly: true,
       expires: new Date(0),
     });
-    return res.status(200).json({ message: "Logut successful" });
+    return res.status(200).json({ message: "Logout successful" });
   } catch (error) {
     console.log("Internal Server Error", error.message);
-    return res.status(400).json("Internal Server Error");
+    return res.status(500).json({ message: "Internal Server Error" });
   }
 };
 
